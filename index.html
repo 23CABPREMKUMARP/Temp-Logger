@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fa">
+  <title>Temperature Test Logger</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f5f7fa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 18px;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 26px 26px;
+      background: #fff;
+      border: 1px solid #e1e6ee;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgb(23 32 51 / 5%);
+    }
+
+    .page-header {
+      margin: 0 -26px 24px;
+      padding: 24px 26px;
+      border-radius: 11px 11px 0 0;
+      background: #0f766e;
+      color: #fff;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+    }
+
+    .note {
+      color: #5b6575;
+    }
+
+    .page-header .intro {
+      margin: 0;
+      color: #d9f3ef;
+    }
+
+    .note {
+      margin: 8px 0;
+      font-size: 0.92rem;
+    }
+
+    .setup-guide {
+      margin: 18px 0;
+      padding: 18px;
+      border: 1px solid #cde5df;
+      border-radius: 9px;
+      background: #f2faf8;
+    }
+
+    .setup-guide h2 {
+      margin: 0 0 8px;
+      color: #155e56;
+      font-size: 1.1rem;
+    }
+
+    .setup-guide p {
+      margin: 8px 0;
+      line-height: 1.5;
+    }
+
+    .setup-guide ol {
+      margin: 10px 0 14px;
+      padding-left: 22px;
+      line-height: 1.6;
+    }
+
+    .setup-guide a {
+      color: #08756b;
+      font-weight: 700;
+    }
+
+    .setup-confirmation {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+
+    .setup-confirmation input {
+      width: 18px;
+      height: 18px;
+      min-height: 0;
+      margin: 2px 0 0;
+      accent-color: #0f766e;
+    }
+
+    .setup {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    select,
+    input,
+    button {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid #cbd3df;
+      border-radius: 7px;
+      background: #fff;
+      color: #172033;
+      font: inherit;
+    }
+
+    button {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: #2459c4;
+      background: #2459c4;
+      color: #fff;
+    }
+
+    button.danger {
+      border-color: #b83232;
+      background: #b83232;
+      color: #fff;
+    }
+
+    button:disabled,
+    select:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .filename-options {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .filename-options[hidden] {
+      display: none;
+    }
+
+    #status {
+      min-height: 24px;
+      margin: 18px 0;
+      font-weight: 600;
+    }
+
+    #results {
+      margin-top: 26px;
+    }
+
+    #results h2 {
+      margin-bottom: 14px;
+      font-size: 1.25rem;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .result-item {
+      padding: 12px 14px;
+      border: 1px solid #e1e6ee;
+      border-radius: 8px;
+      background: #f8f9fb;
+    }
+
+    .result-label {
+      display: block;
+      margin-bottom: 4px;
+      color: #5b6575;
+      font-size: 0.85rem;
+    }
+
+    .result-value {
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid #e1e6ee;
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th,
+    td {
+      padding: 11px 13px;
+      border-bottom: 1px solid #e9edf2;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #f8f9fb;
+      font-size: 0.88rem;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 14px 10px;
+      }
+
+      main {
+        padding: 0 15px 20px;
+      }
+
+      .page-header {
+        margin: 0 -15px 20px;
+        padding: 20px 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Temperature Test Logger</h1>
+      <p class="intro">Capture a temperature rise test and export the readings as CSV.</p>
+    </header>
+    <section class="setup-guide" aria-labelledby="driver-guide-heading">
+      <h2 id="driver-guide-heading">USB serial adapter setup</h2>
+      <p>Install the CP210x driver so Windows can use the adapter as a serial COM port. This webpage cannot install Windows drivers itself.</p>
+      <ol>
+        <li><a href="https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers" target="_blank" rel="noopener noreferrer">Download the CP210x Windows driver from Silicon Labs</a>.</li>
+        <li>Run the downloaded <code>.exe</code> installer and follow its instructions to install the driver.</li>
+        <li>Reconnect the serial adapter, confirm it appears as a COM port in Windows, then click <strong>Connect Serial Port</strong> and select that port.</li>
+      </ol>
+      <label class="setup-confirmation" for="driver-installed">
+        <input id="driver-installed" type="checkbox">
+        <span>Driver installed and serial adapter connected</span>
+      </label>
+    </section>
+    <p id="support-message" class="note" role="note"></p>
+
+    <div class="setup">
+      <label for="threshold-select">
+        Rise threshold
+        <select id="threshold-select">
+          <option value="3" selected>3 °C</option>
+          <option value="10">10 °C</option>
+        </select>
+      </label>
+      <button id="connect-button" class="primary" type="button" disabled>Connect Serial Port</button>
+    </div>
+
+    <div class="controls">
+      <button id="start-button" type="button" disabled>Start Test</button>
+      <button id="end-button" class="danger" type="button" disabled>End Test</button>
+      <button id="download-button" type="button" disabled>Download CSV</button>
+      <button id="reset-button" type="button">Reset</button>
+    </div>
+    <div id="filename-options" class="filename-options" hidden>
+      <label for="filename-input">
+        CSV filename
+        <input id="filename-input" type="text" value="sensor_data.csv" autocomplete="off">
+      </label>
+      <button id="save-csv-button" class="primary" type="button">Save CSV</button>
+      <button id="cancel-download-button" type="button">Cancel</button>
+    </div>
+
+    <p id="status" role="status" aria-live="polite">Not connected</p>
+
+    <section id="results" hidden aria-labelledby="results-heading">
+      <h2 id="results-heading">Test Results</h2>
+      <div class="result-grid">
+        <div class="result-item">
+          <span class="result-label">Room temperature baseline (°C)</span>
+          <span id="room-result" class="result-value">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Rise threshold / target temperature (°C)</span>
+          <span id="target-result" class="result-value">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Time to reach rise (s)</span>
+          <span id="rise-time-result" class="result-value">—</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Number of rows recorded</span>
+          <span id="row-count-result" class="result-value">0</span>
+        </div>
+        <div class="result-item">
+          <span class="result-label">Test duration (s)</span>
+          <span id="duration-result" class="result-value">—</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Timestamp</th>
+              <th scope="col">Time Taken (s)</th>
+              <th scope="col">Surface Temp (°C)</th>
+              <th scope="col">Core Temp (°C)</th>
+              <th scope="col">Temperature Difference (°C)</th>
+            </tr>
+          </thead>
+          <tbody id="results-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const INITIAL_BASELINE_COUNT = 10;
+    const READING_PATTERN = /Surface\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*Core\s*:\s*(-?\d+(?:\.\d+)?)/i;
+    const thresholdSelect = document.querySelector("#threshold-select");
+    const driverInstalledCheckbox = document.querySelector("#driver-installed");
+    const connectButton = document.querySelector("#connect-button");
+    const startButton = document.querySelector("#start-button");
+    const endButton = document.querySelector("#end-button");
+    const downloadButton = document.querySelector("#download-button");
+    const filenameOptions = document.querySelector("#filename-options");
+    const filenameInput = document.querySelector("#filename-input");
+    const saveCsvButton = document.querySelector("#save-csv-button");
+    const cancelDownloadButton = document.querySelector("#cancel-download-button");
+    const resetButton = document.querySelector("#reset-button");
+    const statusElement = document.querySelector("#status");
+    const supportMessage = document.querySelector("#support-message");
+    const resultsPanel = document.querySelector("#results");
+    const resultsBody = document.querySelector("#results-body");
+    const roomResult = document.querySelector("#room-result");
+    const targetResult = document.querySelector("#target-result");
+    const riseTimeResult = document.querySelector("#rise-time-result");
+    const rowCountResult = document.querySelector("#row-count-result");
+    const durationResult = document.querySelector("#duration-result");
+    const rawReadings = [];
+    const resultRows = [];
+
+    let activePort = null;
+    let activeReader = null;
+    let readerTask = null;
+    let readableStreamClosed = null;
+    let connected = false;
+    let recording = false;
+    let ended = false;
+    let stopping = false;
+    let disconnectDetected = false;
+    let elapsedTimer = null;
+
+    function setStatus(message) {
+      statusElement.textContent = message;
+    }
+
+    function updateRecordingStatus() {
+      const count = rawReadings.length;
+      const elapsedSeconds = count
+        ? ((rawReadings[rawReadings.length - 1].receivedAt - rawReadings[0].receivedAt) / 1000).toFixed(1)
+        : "0.0";
+      const connection = connected ? "Connected, recording" : "Disconnected";
+      setStatus(`${connection} · ${count} readings · ${elapsedSeconds} s elapsed`);
+    }
+
+    function addReading(surfaceC, coreC, receivedAt = Date.now()) {
+      if (!recording || !Number.isFinite(surfaceC) || !Number.isFinite(coreC)) {
+        return;
+      }
+      rawReadings.push({ receivedAt, surfaceC, coreC });
+      updateRecordingStatus();
+    }
+
+    function parseLine(line) {
+      const match = READING_PATTERN.exec(line);
+      if (!match) {
+        return;
+      }
+      addReading(Number(match[1]), Number(match[2]));
+    }
+
+    async function readFromPort(port) {
+      let lineBuffer = "";
+      try {
+        const decoder = new TextDecoderStream();
+        // pipeTo decodes bytes without losing split UTF-8 characters; retain its promise
+        // so shutdown errors can be observed after the reader lock is released.
+        readableStreamClosed = port.readable.pipeTo(decoder.writable);
+        activeReader = decoder.readable.getReader();
+
+        while (recording) {
+          const { value, done } = await activeReader.read();
+          if (done) {
+            if (!stopping) {
+              disconnectDetected = true;
+              connected = false;
+              setStatus("Disconnected");
+            }
+            break;
+          }
+
+          lineBuffer += value;
+          const lines = lineBuffer.split("\n");
+          lineBuffer = lines.pop();
+          for (const line of lines) {
+            parseLine(line);
+          }
+        }
+      } catch (error) {
+        if (!stopping) {
+          disconnectDetected = true;
+          connected = false;
+          setStatus("Disconnected");
+        }
+      } finally {
+        if (activeReader) {
+          // A reader must release its lock before port.close() can succeed.
+          activeReader.releaseLock();
+          activeReader = null;
+        }
+        if (readableStreamClosed) {
+          try {
+            await readableStreamClosed;
+          } catch (error) {
+            if (!stopping && !disconnectDetected) {
+              connected = false;
+              setStatus(`Error: ${error.message || String(error)}`);
+            }
+          }
+          readableStreamClosed = null;
+        }
+        if (activePort === port) {
+          // Closing the port releases the serial connection for reconnecting.
+          try {
+            await port.close();
+          } catch (error) {
+            if (!disconnectDetected && !stopping) {
+              setStatus(`Error: ${error.message || String(error)}`);
+            }
+          }
+          activePort = null;
+        }
+        connected = false;
+        if (!stopping && recording && !disconnectDetected) {
+          setStatus("Disconnected");
+        }
+      }
+    }
+
+    async function stopSerial() {
+      stopping = true;
+      if (activeReader) {
+        try {
+          await activeReader.cancel();
+        } catch (error) {
+          if (!disconnectDetected) {
+            setStatus(`Error: ${error.message || String(error)}`);
+          }
+        }
+      }
+      if (readerTask) {
+        await readerTask;
+        readerTask = null;
+      } else if (activePort) {
+        // If connected but not yet recording, no stream reader owns the port.
+        try {
+          await activePort.close();
+        } catch (error) {
+          if (!disconnectDetected) {
+            setStatus(`Error: ${error.message || String(error)}`);
+          }
+        }
+        activePort = null;
+        connected = false;
+      }
+      stopping = false;
+    }
+
+    function startRecording() {
+      if (recording || ended) {
+        return;
+      }
+      recording = true;
+      disconnectDetected = false;
+      endButton.disabled = false;
+      startButton.disabled = true;
+      connectButton.disabled = true;
+      thresholdSelect.disabled = true;
+      updateRecordingStatus();
+      if (activePort) {
+        readerTask = readFromPort(activePort);
+      }
+      elapsedTimer = setInterval(updateRecordingStatus, 250);
+    }
+
+    function formatTimestamp(date, previousDateKey) {
+      const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+      const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
+        .map((part) => String(part).padStart(2, "0"))
+        .join(":");
+      return {
+        value: dateKey === previousDateKey ? time : `${dateKey} ${time}`,
+        dateKey
+      };
+    }
+
+    function addResultRow(row) {
+      const tableRow = document.createElement("tr");
+      for (const value of [
+        row.timestamp,
+        row.time_taken_s,
+        row.surface_temp_C,
+        row.core_temp_C,
+        row.surface_minus_core_C
+      ]) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        tableRow.append(cell);
+      }
+      resultsBody.append(tableRow);
+    }
+
+    function analyzeTest() {
+      resultsPanel.hidden = false;
+      resultsBody.replaceChildren();
+      resultRows.length = 0;
+      downloadButton.disabled = true;
+
+      const threshold = Number(thresholdSelect.value);
+      const firstReading = rawReadings[0];
+      const lastReading = rawReadings[rawReadings.length - 1];
+      const duration = firstReading && lastReading
+        ? (lastReading.receivedAt - firstReading.receivedAt) / 1000
+        : null;
+      durationResult.textContent = duration === null ? "—" : duration.toFixed(1);
+      rowCountResult.textContent = "0";
+      riseTimeResult.textContent = "Target not reached";
+
+      if (rawReadings.length < INITIAL_BASELINE_COUNT) {
+        roomResult.textContent = `Need ${INITIAL_BASELINE_COUNT} readings (received ${rawReadings.length})`;
+        targetResult.textContent = "—";
+        setStatus("Test ended · not enough readings for baseline");
+        return;
+      }
+
+      const initialSurfaceSum = rawReadings
+        .slice(0, INITIAL_BASELINE_COUNT)
+        .reduce((sum, reading) => sum + reading.surfaceC, 0);
+      const roomTempC = initialSurfaceSum / INITIAL_BASELINE_COUNT;
+      const targetC = roomTempC + threshold;
+      roomResult.textContent = roomTempC.toFixed(2);
+      targetResult.textContent = `${threshold} °C / ${targetC.toFixed(2)} °C`;
+
+      const riseIndex = rawReadings.findIndex((reading) => reading.surfaceC >= targetC);
+      if (riseIndex === -1) {
+        setStatus("Test ended · Target not reached");
+        return;
+      }
+
+      const riseReading = rawReadings[riseIndex];
+      riseTimeResult.textContent = ((riseReading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1);
+      let previousDate = new Date(rawReadings[riseIndex - 1]?.receivedAt ?? firstReading.receivedAt);
+      let previousDateKey = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}-${String(previousDate.getDate()).padStart(2, "0")}`;
+
+      for (const reading of rawReadings.slice(riseIndex)) {
+        const date = new Date(reading.receivedAt);
+        const formattedTimestamp = formatTimestamp(date, previousDateKey);
+        previousDateKey = formattedTimestamp.dateKey;
+        const row = {
+          timestamp: formattedTimestamp.value,
+          time_taken_s: ((reading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1),
+          surface_temp_C: reading.surfaceC.toFixed(2),
+          core_temp_C: reading.coreC.toFixed(2),
+          surface_minus_core_C: Math.abs(reading.surfaceC - reading.coreC).toFixed(2)
+        };
+        resultRows.push(row);
+        addResultRow(row);
+      }
+
+      rowCountResult.textContent = String(resultRows.length);
+      downloadButton.disabled = resultRows.length === 0;
+      setStatus(`Test ended · ${resultRows.length} rows recorded`);
+    }
+
+    async function endTest() {
+      if (!recording) {
+        return;
+      }
+      recording = false;
+      endButton.disabled = true;
+      if (elapsedTimer) {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
+      }
+      await stopSerial();
+      ended = true;
+      connectButton.disabled = true;
+      startButton.disabled = true;
+      thresholdSelect.disabled = true;
+      analyzeTest();
+    }
+
+    connectButton.addEventListener("click", async () => {
+      connectButton.disabled = true;
+      thresholdSelect.disabled = true;
+      setStatus("Connecting…");
+      try {
+        // requestPort must be called from this user click so the browser can show
+        // its device picker and obtain permission for the chosen USB serial port.
+        const port = await navigator.serial.requestPort();
+        // Opening at the firmware's baud rate configures the USB CDC serial stream.
+        await port.open({ baudRate: 115200 });
+        activePort = port;
+        connected = true;
+        setStatus("Connected — ready to start");
+        startButton.disabled = false;
+      } catch (error) {
+        connected = false;
+        activePort = null;
+        connectButton.disabled = false;
+        thresholdSelect.disabled = false;
+        const errorMessage = error.message || String(error);
+        if (/failed to open serial port/i.test(errorMessage)) {
+          supportMessage.textContent =
+            "The port was found but could not be opened. Close any serial terminal or other app using that COM port, unplug and reconnect the adapter, then try again.";
+        } else {
+          supportMessage.textContent = "";
+        }
+        setStatus(`Error: ${errorMessage}`);
+      }
+    });
+
+    driverInstalledCheckbox.addEventListener("change", () => {
+      connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked || ended || recording;
+    });
+
+    startButton.addEventListener("click", startRecording);
+    endButton.addEventListener("click", () => {
+      void endTest();
+    });
+
+    downloadButton.addEventListener("click", () => {
+      filenameOptions.hidden = false;
+      filenameInput.focus();
+      filenameInput.select();
+    });
+
+    function downloadCsv() {
+      const trimmedName = filenameInput.value.trim();
+      if (!trimmedName) {
+        filenameInput.setCustomValidity("Enter a filename to download the CSV.");
+        filenameInput.reportValidity();
+        return;
+      }
+      filenameInput.setCustomValidity("");
+      const safeName = trimmedName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
+      const fileName = /\.csv$/i.test(safeName) ? safeName : `${safeName}.csv`;
+      const csvRows = [
+        "Timestamp,Time Taken (s),Surface Temp (°C),Core Temp (°C),Temperature Difference (°C)",
+        ...resultRows.map((row) => [
+          row.timestamp,
+          row.time_taken_s,
+          row.surface_temp_C,
+          row.core_temp_C,
+          row.surface_minus_core_C
+        ].join(","))
+      ];
+      const file = new Blob([csvRows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      link.style.display = "none";
+      document.body.append(link);
+      link.click();
+      setTimeout(() => {
+        link.remove();
+        URL.revokeObjectURL(url);
+      }, 10000);
+      filenameOptions.hidden = true;
+      setStatus(`CSV download started: ${fileName}`);
+    }
+
+    saveCsvButton.addEventListener("click", downloadCsv);
+    filenameInput.addEventListener("input", () => filenameInput.setCustomValidity(""));
+    filenameInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        downloadCsv();
+      }
+    });
+    cancelDownloadButton.addEventListener("click", () => {
+      filenameOptions.hidden = true;
+    });
+
+    resetButton.addEventListener("click", async () => {
+      recording = false;
+      if (elapsedTimer) {
+        clearInterval(elapsedTimer);
+        elapsedTimer = null;
+      }
+      await stopSerial();
+      rawReadings.length = 0;
+      resultRows.length = 0;
+      resultsBody.replaceChildren();
+      resultsPanel.hidden = true;
+      roomResult.textContent = "—";
+      targetResult.textContent = "—";
+      riseTimeResult.textContent = "—";
+      rowCountResult.textContent = "0";
+      durationResult.textContent = "—";
+      downloadButton.disabled = true;
+      filenameOptions.hidden = true;
+      startButton.disabled = true;
+      endButton.disabled = true;
+      connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked;
+      thresholdSelect.disabled = false;
+      ended = false;
+      disconnectDetected = false;
+      setStatus("Not connected");
+    });
+
+    if ("serial" in navigator) {
+      navigator.serial.addEventListener("disconnect", (event) => {
+        if (event.port !== activePort) {
+          return;
+        }
+        disconnectDetected = true;
+        connected = false;
+        if (recording) {
+          updateRecordingStatus();
+        } else {
+          setStatus("Disconnected");
+        }
+        if (activeReader) {
+          activeReader.cancel().catch(() => {});
+        }
+      });
+    } else {
+      connectButton.disabled = true;
+      startButton.disabled = true;
+      supportMessage.textContent =
+        "Web Serial is unavailable. Use Chrome, Edge, or Opera over HTTPS or localhost.";
+    }
+
+    connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked;
+  </script>
+</body>
+</html>
