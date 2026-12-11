@@ -264,12 +264,13 @@
       <h1>Temperature Test Logger</h1>
       <p class="intro">Capture a temperature rise test and export the readings as CSV.</p>
     </header>
+    <button id="show-setup-button" class="setup-toggle" type="button" hidden>Show serial adapter setup</button>
     <section class="setup-guide" aria-labelledby="driver-guide-heading">
       <h2 id="driver-guide-heading">USB serial adapter setup</h2>
       <p>Install the CP210x driver so Windows can use the adapter as a serial COM port. This webpage cannot install Windows drivers itself.</p>
       <ol>
-        <li><a href="https://www.silabs.com/software-and-tools/usb-to-uart-bridge-vcp-drivers" target="_blank" rel="noopener noreferrer">Download the CP210x Windows driver from Silicon Labs</a>.</li>
-        <li>Run the downloaded <code>.exe</code> installer and follow its instructions to install the driver.</li>
+        <li><a href="./CP210x_VCP_Windows.zip" download="CP210x_VCP_Windows.zip">Download the CP210x Windows driver ZIP</a>.</li>
+        <li>Extract the ZIP, then run <code>CP210xVCPInstaller_x64.exe</code> on 64-bit Windows or <code>CP210xVCPInstaller_x86.exe</code> on 32-bit Windows. Follow the installer prompts.</li>
         <li>Reconnect the serial adapter, confirm it appears as a COM port in Windows, then click <strong>Connect Serial Port</strong> and select that port.</li>
       </ol>
       <label class="setup-confirmation" for="driver-installed">
@@ -280,13 +281,6 @@
     <p id="support-message" class="note" role="note"></p>
 
     <div class="setup">
-      <label for="threshold-select">
-        Rise threshold
-        <select id="threshold-select">
-          <option value="3" selected>3 °C</option>
-          <option value="10">10 °C</option>
-        </select>
-      </label>
       <button id="connect-button" class="primary" type="button" disabled>Connect Serial Port</button>
     </div>
 
@@ -351,8 +345,10 @@
 
   <script>
     const INITIAL_BASELINE_COUNT = 10;
+    const RISE_THRESHOLD_C = 3;
     const READING_PATTERN = /Surface\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*Core\s*:\s*(-?\d+(?:\.\d+)?)/i;
-    const thresholdSelect = document.querySelector("#threshold-select");
+    const setupGuide = document.querySelector(".setup-guide");
+    const showSetupButton = document.querySelector("#show-setup-button");
     const driverInstalledCheckbox = document.querySelector("#driver-installed");
     const connectButton = document.querySelector("#connect-button");
     const startButton = document.querySelector("#start-button");
@@ -521,7 +517,6 @@
       endButton.disabled = false;
       startButton.disabled = true;
       connectButton.disabled = true;
-      thresholdSelect.disabled = true;
       updateRecordingStatus();
       if (activePort) {
         readerTask = readFromPort(activePort);
@@ -562,7 +557,7 @@
       resultRows.length = 0;
       downloadButton.disabled = true;
 
-      const threshold = Number(thresholdSelect.value);
+      const threshold = RISE_THRESHOLD_C;
       const firstReading = rawReadings[0];
       const lastReading = rawReadings[rawReadings.length - 1];
       const duration = firstReading && lastReading
@@ -632,13 +627,11 @@
       ended = true;
       connectButton.disabled = true;
       startButton.disabled = true;
-      thresholdSelect.disabled = true;
       analyzeTest();
     }
 
     connectButton.addEventListener("click", async () => {
       connectButton.disabled = true;
-      thresholdSelect.disabled = true;
       setStatus("Connecting…");
       try {
         // requestPort must be called from this user click so the browser can show
@@ -654,7 +647,6 @@
         connected = false;
         activePort = null;
         connectButton.disabled = false;
-        thresholdSelect.disabled = false;
         const errorMessage = error.message || String(error);
         if (/failed to open serial port/i.test(errorMessage)) {
           supportMessage.textContent =
@@ -666,8 +658,21 @@
       }
     });
 
+    const setupConfirmed = localStorage.getItem("temperatureLoggerSetupConfirmed") === "true";
+    driverInstalledCheckbox.checked = setupConfirmed;
+    setupGuide.hidden = setupConfirmed;
+    showSetupButton.hidden = !setupConfirmed;
+
     driverInstalledCheckbox.addEventListener("change", () => {
+      localStorage.setItem("temperatureLoggerSetupConfirmed", String(driverInstalledCheckbox.checked));
+      setupGuide.hidden = driverInstalledCheckbox.checked;
+      showSetupButton.hidden = !driverInstalledCheckbox.checked;
       connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked || ended || recording;
+    });
+
+    showSetupButton.addEventListener("click", () => {
+      setupGuide.hidden = false;
+      showSetupButton.hidden = true;
     });
 
     startButton.addEventListener("click", startRecording);
@@ -749,7 +754,6 @@
       startButton.disabled = true;
       endButton.disabled = true;
       connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked;
-      thresholdSelect.disabled = false;
       ended = false;
       disconnectDetected = false;
       setStatus("Not connected");
