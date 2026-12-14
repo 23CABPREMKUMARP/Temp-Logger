@@ -321,9 +321,9 @@
     </div>
 
     <div class="controls">
-      <button id="start-button" class="start" type="button" disabled>Start Test</button>
+      <button id="start-button" class="start" type="button" disabled>Start Record</button>
       <button id="pause-button" type="button" disabled>Pause</button>
-      <button id="end-button" class="danger" type="button" disabled>End Test</button>
+      <button id="end-button" class="danger" type="button" disabled>End Record</button>
       <button id="download-button" class="download" type="button" disabled>Download CSV</button>
       <button id="reset-button" type="button">Reset</button>
     </div>
@@ -340,7 +340,7 @@
 
     <section id="live-readings" hidden aria-labelledby="live-readings-heading">
       <h2 id="live-readings-heading">All Readings</h2>
-      <p id="live-baseline">CSV recording: waiting for Start</p>
+      <p id="live-baseline">CSV recording: waiting for Start Record</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -700,7 +700,7 @@
         await port.open({ baudRate: 115200 });
         activePort = port;
         connected = true;
-        setStatus("Connected — waiting for Start; live readings active");
+        setStatus("Connected — waiting for Start Record; live readings active");
         liveReadingsPanel.hidden = false;
         startButton.disabled = false;
         readerTask = readFromPort(port);
@@ -816,7 +816,7 @@
       resultRows.length = 0;
       liveReadingsBody.replaceChildren();
       liveReadingsPanel.hidden = true;
-      liveBaseline.textContent = "CSV recording: waiting for Start";
+      liveBaseline.textContent = "CSV recording: waiting for Start Record";
       previousLiveDateKey = null;
       resultsBody.replaceChildren();
       resultsPanel.hidden = true;
