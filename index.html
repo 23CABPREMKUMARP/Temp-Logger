@@ -199,13 +199,27 @@
       font-weight: 600;
     }
 
+    #live-readings,
     #results {
       margin-top: 26px;
     }
 
+    #live-readings h2,
     #results h2 {
       margin-bottom: 14px;
       font-size: 1.25rem;
+    }
+
+    .table-wrap {
+      max-height: 420px;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+
+    #live-baseline {
+      margin: 0 0 12px;
+      color: #5b6575;
+      font-weight: 600;
     }
 
     .result-grid {
@@ -286,11 +300,14 @@
     <button id="show-setup-button" class="setup-toggle" type="button" hidden>Show serial adapter setup</button>
     <section class="setup-guide" aria-labelledby="driver-guide-heading">
       <h2 id="driver-guide-heading">USB serial adapter setup</h2>
-      <p>Install the CP210x driver so Windows can use the adapter as a serial COM port. This webpage cannot install Windows drivers itself.</p>
+      <p>Install the CP210x driver for your operating system so the adapter can communicate with your computer. This webpage cannot install drivers itself.</p>
       <ol>
-        <li><a href="./CP210x_VCP_Windows.zip" download="CP210x_VCP_Windows.zip">Download the CP210x Windows driver ZIP</a>.</li>
-        <li>Extract the ZIP, then run <code>CP210xVCPInstaller_x64.exe</code> on 64-bit Windows or <code>CP210xVCPInstaller_x86.exe</code> on 32-bit Windows. Follow the installer prompts.</li>
-        <li>Reconnect the serial adapter, confirm it appears as a COM port in Windows, then click <strong>Connect Serial Port</strong> and select that port.</li>
+        <li>Download the driver for your operating system:
+          <a href="./CP210x_VCP_Windows.zip" download="CP210x_VCP_Windows.zip">CP210x Windows driver ZIP</a> or
+          <a href="./Mac_OSX_VCP_Driver.zip" download="Mac_OSX_VCP_Driver.zip">CP210x macOS driver ZIP</a>.
+        </li>
+        <li>On Windows, extract the ZIP and run <code>CP210xVCPInstaller_x64.exe</code> (64-bit) or <code>CP210xVCPInstaller_x86.exe</code> (32-bit), then follow the installer prompts. On macOS, extract the ZIP, open the included <code>.dmg</code> file, and follow its installer instructions. If macOS blocks the installer, allow it in <strong>System Settings → Privacy &amp; Security</strong>, then reopen it.</li>
+        <li>Install the extracted driver for your operating system, reconnect the serial adapter, then click <strong>Connect Serial Port</strong> and select its serial port.</li>
       </ol>
       <label class="setup-confirmation" for="driver-installed">
         <input id="driver-installed" type="checkbox">
@@ -305,6 +322,7 @@
 
     <div class="controls">
       <button id="start-button" class="start" type="button" disabled>Start Test</button>
+      <button id="pause-button" type="button" disabled>Pause</button>
       <button id="end-button" class="danger" type="button" disabled>End Test</button>
       <button id="download-button" class="download" type="button" disabled>Download CSV</button>
       <button id="reset-button" type="button">Reset</button>
@@ -320,21 +338,29 @@
 
     <p id="status" role="status" aria-live="polite">Not connected</p>
 
+    <section id="live-readings" hidden aria-labelledby="live-readings-heading">
+      <h2 id="live-readings-heading">All Readings</h2>
+      <p id="live-baseline">CSV recording: waiting for Start</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Timestamp</th>
+              <th scope="col">Time Taken (s)</th>
+              <th scope="col">Surface Temp (°C)</th>
+              <th scope="col">Core Temp (°C)</th>
+              <th scope="col">Temperature Difference (°C)</th>
+              <th scope="col">Record in CSV</th>
+            </tr>
+          </thead>
+          <tbody id="live-readings-body"></tbody>
+        </table>
+      </div>
+    </section>
+
     <section id="results" hidden aria-labelledby="results-heading">
       <h2 id="results-heading">Test Results</h2>
       <div class="result-grid">
-        <div class="result-item">
-          <span class="result-label">Room temperature baseline (°C)</span>
-          <span id="room-result" class="result-value">—</span>
-        </div>
-        <div class="result-item">
-          <span class="result-label">Rise threshold / target temperature (°C)</span>
-          <span id="target-result" class="result-value">—</span>
-        </div>
-        <div class="result-item">
-          <span class="result-label">Time to reach rise (s)</span>
-          <span id="rise-time-result" class="result-value">—</span>
-        </div>
         <div class="result-item">
           <span class="result-label">Number of rows recorded</span>
           <span id="row-count-result" class="result-value">0</span>
@@ -363,14 +389,13 @@
   </main>
 
   <script>
-    const INITIAL_BASELINE_COUNT = 10;
-    const RISE_THRESHOLD_C = 3;
     const READING_PATTERN = /Surface\s*:\s*(-?\d+(?:\.\d+)?)\s*,\s*Core\s*:\s*(-?\d+(?:\.\d+)?)/i;
     const setupGuide = document.querySelector(".setup-guide");
     const showSetupButton = document.querySelector("#show-setup-button");
     const driverInstalledCheckbox = document.querySelector("#driver-installed");
     const connectButton = document.querySelector("#connect-button");
     const startButton = document.querySelector("#start-button");
+    const pauseButton = document.querySelector("#pause-button");
     const endButton = document.querySelector("#end-button");
     const downloadButton = document.querySelector("#download-button");
     const filenameOptions = document.querySelector("#filename-options");
@@ -380,13 +405,14 @@
     const resetButton = document.querySelector("#reset-button");
     const statusElement = document.querySelector("#status");
     const supportMessage = document.querySelector("#support-message");
+    const liveReadingsPanel = document.querySelector("#live-readings");
+    const liveReadingsBody = document.querySelector("#live-readings-body");
+    const liveBaseline = document.querySelector("#live-baseline");
     const resultsPanel = document.querySelector("#results");
     const resultsBody = document.querySelector("#results-body");
-    const roomResult = document.querySelector("#room-result");
-    const targetResult = document.querySelector("#target-result");
-    const riseTimeResult = document.querySelector("#rise-time-result");
     const rowCountResult = document.querySelector("#row-count-result");
     const durationResult = document.querySelector("#duration-result");
+    const liveReadings = [];
     const rawReadings = [];
     const resultRows = [];
 
@@ -399,26 +425,57 @@
     let ended = false;
     let stopping = false;
     let disconnectDetected = false;
+    let paused = false;
     let elapsedTimer = null;
+    let previousLiveDateKey = null;
 
     function setStatus(message) {
       statusElement.textContent = message;
     }
 
     function updateRecordingStatus() {
-      const count = rawReadings.length;
-      const elapsedSeconds = count
+      const elapsedSeconds = rawReadings.length
         ? ((rawReadings[rawReadings.length - 1].receivedAt - rawReadings[0].receivedAt) / 1000).toFixed(1)
         : "0.0";
-      const connection = connected ? "Connected, recording" : "Disconnected";
-      setStatus(`${connection} · ${count} readings · ${elapsedSeconds} s elapsed`);
+      const connection = connected ? "Connected" : "Disconnected";
+      const recordingState = recording ? (paused ? "Paused" : "Recording CSV") : "Waiting for Start";
+      setStatus(`${connection} · ${liveReadings.length} live readings · ${rawReadings.length} CSV readings · ${recordingState} · ${elapsedSeconds} s elapsed`);
+    }
+
+    function addLiveReading(reading) {
+      const date = new Date(reading.receivedAt);
+      const formattedTimestamp = formatTimestamp(date, null);
+      const recordInCsv = recording && !paused;
+      const firstReading = rawReadings[0];
+      const row = {
+        timestamp: formattedTimestamp.value,
+        time_taken_s: firstReading
+          ? ((reading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1)
+          : "0.0",
+        surface_temp_C: reading.surfaceC.toFixed(2),
+        core_temp_C: reading.coreC.toFixed(2),
+        surface_minus_core_C: (reading.surfaceC - reading.coreC).toFixed(2)
+      };
+      const tableRow = document.createElement("tr");
+      for (const value of [row.timestamp, row.time_taken_s, row.surface_temp_C, row.core_temp_C, row.surface_minus_core_C, recordInCsv ? "Yes" : "No"] ) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        tableRow.append(cell);
+      }
+      liveReadingsBody.prepend(tableRow);
     }
 
     function addReading(surfaceC, coreC, receivedAt = Date.now()) {
-      if (!recording || !Number.isFinite(surfaceC) || !Number.isFinite(coreC)) {
+      if (!Number.isFinite(surfaceC) || !Number.isFinite(coreC)) {
         return;
       }
-      rawReadings.push({ receivedAt, surfaceC, coreC });
+      const reading = { receivedAt, surfaceC, coreC };
+      liveReadings.push(reading);
+      liveReadingsPanel.hidden = false;
+      if (recording && !paused) {
+        rawReadings.push(reading);
+      }
+      addLiveReading(reading);
       updateRecordingStatus();
     }
 
@@ -439,7 +496,7 @@
         readableStreamClosed = port.readable.pipeTo(decoder.writable);
         activeReader = decoder.readable.getReader();
 
-        while (recording) {
+        while (connected) {
           const { value, done } = await activeReader.read();
           if (done) {
             if (!stopping) {
@@ -532,14 +589,16 @@
         return;
       }
       recording = true;
+      paused = false;
       disconnectDetected = false;
+      rawReadings.length = 0;
+      liveBaseline.textContent = "CSV recording: active";
+      pauseButton.disabled = false;
+      pauseButton.textContent = "Pause";
       endButton.disabled = false;
       startButton.disabled = true;
       connectButton.disabled = true;
       updateRecordingStatus();
-      if (activePort) {
-        readerTask = readFromPort(activePort);
-      }
       elapsedTimer = setInterval(updateRecordingStatus, 250);
     }
 
@@ -576,43 +635,21 @@
       resultRows.length = 0;
       downloadButton.disabled = true;
 
-      const threshold = RISE_THRESHOLD_C;
       const firstReading = rawReadings[0];
       const lastReading = rawReadings[rawReadings.length - 1];
       const duration = firstReading && lastReading
         ? (lastReading.receivedAt - firstReading.receivedAt) / 1000
         : null;
       durationResult.textContent = duration === null ? "—" : duration.toFixed(1);
-      rowCountResult.textContent = "0";
-      riseTimeResult.textContent = "Target not reached";
 
-      if (rawReadings.length < INITIAL_BASELINE_COUNT) {
-        roomResult.textContent = `Need ${INITIAL_BASELINE_COUNT} readings (received ${rawReadings.length})`;
-        targetResult.textContent = "—";
-        setStatus("Test ended · not enough readings for baseline");
+      if (rawReadings.length === 0) {
+        rowCountResult.textContent = "0";
+        setStatus("Test ended · no readings recorded");
         return;
       }
 
-      const initialSurfaceSum = rawReadings
-        .slice(0, INITIAL_BASELINE_COUNT)
-        .reduce((sum, reading) => sum + reading.surfaceC, 0);
-      const roomTempC = initialSurfaceSum / INITIAL_BASELINE_COUNT;
-      const targetC = roomTempC + threshold;
-      roomResult.textContent = roomTempC.toFixed(2);
-      targetResult.textContent = `${threshold} °C / ${targetC.toFixed(2)} °C`;
-
-      const riseIndex = rawReadings.findIndex((reading) => reading.surfaceC >= targetC);
-      if (riseIndex === -1) {
-        setStatus("Test ended · Target not reached");
-        return;
-      }
-
-      const riseReading = rawReadings[riseIndex];
-      riseTimeResult.textContent = ((riseReading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1);
-      let previousDate = new Date(rawReadings[riseIndex - 1]?.receivedAt ?? firstReading.receivedAt);
-      let previousDateKey = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, "0")}-${String(previousDate.getDate()).padStart(2, "0")}`;
-
-      for (const reading of rawReadings.slice(riseIndex)) {
+      let previousDateKey = null;
+      for (const reading of rawReadings) {
         const date = new Date(reading.receivedAt);
         const formattedTimestamp = formatTimestamp(date, previousDateKey);
         previousDateKey = formattedTimestamp.dateKey;
@@ -621,7 +658,7 @@
           time_taken_s: ((reading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1),
           surface_temp_C: reading.surfaceC.toFixed(2),
           core_temp_C: reading.coreC.toFixed(2),
-          surface_minus_core_C: Math.abs(reading.surfaceC - reading.coreC).toFixed(2)
+          surface_minus_core_C: (reading.surfaceC - reading.coreC).toFixed(2)
         };
         resultRows.push(row);
         addResultRow(row);
@@ -637,6 +674,9 @@
         return;
       }
       recording = false;
+      paused = false;
+      pauseButton.disabled = true;
+      pauseButton.textContent = "Pause";
       endButton.disabled = true;
       if (elapsedTimer) {
         clearInterval(elapsedTimer);
@@ -660,8 +700,10 @@
         await port.open({ baudRate: 115200 });
         activePort = port;
         connected = true;
-        setStatus("Connected — ready to start");
+        setStatus("Connected — waiting for Start; live readings active");
+        liveReadingsPanel.hidden = false;
         startButton.disabled = false;
+        readerTask = readFromPort(port);
       } catch (error) {
         connected = false;
         activePort = null;
@@ -695,6 +737,15 @@
     });
 
     startButton.addEventListener("click", startRecording);
+    pauseButton.addEventListener("click", () => {
+      if (!recording) {
+        return;
+      }
+      paused = !paused;
+      pauseButton.textContent = paused ? "Resume" : "Pause";
+      liveBaseline.textContent = paused ? "CSV recording: paused" : "CSV recording: active";
+      updateRecordingStatus();
+    });
     endButton.addEventListener("click", () => {
       void endTest();
     });
@@ -754,23 +805,28 @@
 
     resetButton.addEventListener("click", async () => {
       recording = false;
+      paused = false;
       if (elapsedTimer) {
         clearInterval(elapsedTimer);
         elapsedTimer = null;
       }
       await stopSerial();
+      liveReadings.length = 0;
       rawReadings.length = 0;
       resultRows.length = 0;
+      liveReadingsBody.replaceChildren();
+      liveReadingsPanel.hidden = true;
+      liveBaseline.textContent = "CSV recording: waiting for Start";
+      previousLiveDateKey = null;
       resultsBody.replaceChildren();
       resultsPanel.hidden = true;
-      roomResult.textContent = "—";
-      targetResult.textContent = "—";
-      riseTimeResult.textContent = "—";
       rowCountResult.textContent = "0";
       durationResult.textContent = "—";
       downloadButton.disabled = true;
       filenameOptions.hidden = true;
       startButton.disabled = true;
+      pauseButton.disabled = true;
+      pauseButton.textContent = "Pause";
       endButton.disabled = true;
       connectButton.disabled = !("serial" in navigator) || !driverInstalledCheckbox.checked;
       ended = false;
