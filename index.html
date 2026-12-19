@@ -352,7 +352,7 @@
           <thead>
             <tr>
               <th scope="col">Timestamp</th>
-              <th scope="col">Time Taken (s)</th>
+              <th scope="col">Time Taken</th>
               <th scope="col">Surface Temp (°C)</th>
               <th scope="col">Core Temp (°C)</th>
               <th scope="col">Temperature Difference (°C)</th>
@@ -372,7 +372,7 @@
           <span id="row-count-result" class="result-value">0</span>
         </div>
         <div class="result-item">
-          <span class="result-label">Test duration (s)</span>
+          <span class="result-label">Test duration</span>
           <span id="duration-result" class="result-value">—</span>
         </div>
       </div>
@@ -382,7 +382,7 @@
           <thead>
             <tr>
               <th scope="col">Timestamp</th>
-              <th scope="col">Time Taken (s)</th>
+              <th scope="col">Time Taken</th>
               <th scope="col">Surface Temp (°C)</th>
               <th scope="col">Core Temp (°C)</th>
               <th scope="col">Temperature Difference (°C)</th>
@@ -439,13 +439,32 @@
       statusElement.textContent = message;
     }
 
+    function formatTakenTime(seconds) {
+      if (seconds < 60) {
+        return seconds.toFixed(1);
+      }
+
+      const totalSeconds = Math.floor(seconds);
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const remainingSeconds = totalSeconds % 60;
+
+      if (hours > 0) {
+        return `${hours} H ${minutes} M ${remainingSeconds}S`;
+      }
+      return `${minutes} M ${remainingSeconds}S`;
+    }
+
     function updateRecordingStatus() {
       const elapsedSeconds = rawReadings.length
-        ? ((rawReadings[rawReadings.length - 1].receivedAt - rawReadings[0].receivedAt) / 1000).toFixed(1)
-        : "0.0";
+        ? (rawReadings[rawReadings.length - 1].receivedAt - rawReadings[0].receivedAt) / 1000
+        : 0;
       const connection = connected ? "Connected" : "Disconnected";
       const recordingState = recording ? (paused ? "Paused" : "Recording CSV") : "Waiting for Start";
-      setStatus(`${connection} · ${liveReadings.length} live readings · ${rawReadings.length} CSV readings · ${recordingState} · ${elapsedSeconds} s elapsed`);
+      const elapsedText = elapsedSeconds < 60
+        ? `${formatTakenTime(elapsedSeconds)} s elapsed`
+        : `${formatTakenTime(elapsedSeconds)} elapsed`;
+      setStatus(`${connection} · ${liveReadings.length} live readings · ${rawReadings.length} CSV readings · ${recordingState} · ${elapsedText}`);
     }
 
     function addLiveReading(reading) {
@@ -456,7 +475,7 @@
       const row = {
         timestamp: formattedTimestamp.value,
         time_taken_s: firstReading
-          ? ((reading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1)
+          ? formatTakenTime((reading.receivedAt - firstReading.receivedAt) / 1000)
           : "0.0",
         surface_temp_C: reading.surfaceC.toFixed(2),
         core_temp_C: reading.coreC.toFixed(2),
@@ -646,7 +665,7 @@
       const duration = firstReading && lastReading
         ? (lastReading.receivedAt - firstReading.receivedAt) / 1000
         : null;
-      durationResult.textContent = duration === null ? "—" : duration.toFixed(1);
+      durationResult.textContent = duration === null ? "—" : formatTakenTime(duration);
 
       if (rawReadings.length === 0) {
         rowCountResult.textContent = "0";
@@ -661,7 +680,7 @@
         previousDateKey = formattedTimestamp.dateKey;
         const row = {
           timestamp: formattedTimestamp.value,
-          time_taken_s: ((reading.receivedAt - firstReading.receivedAt) / 1000).toFixed(1),
+          time_taken_s: formatTakenTime((reading.receivedAt - firstReading.receivedAt) / 1000),
           surface_temp_C: reading.surfaceC.toFixed(2),
           core_temp_C: reading.coreC.toFixed(2),
           surface_minus_core_C: (reading.surfaceC - reading.coreC).toFixed(2)
@@ -773,7 +792,7 @@
       const safeName = trimmedName.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
       const fileName = /\.csv$/i.test(safeName) ? safeName : `${safeName}.csv`;
       const csvRows = [
-        "Timestamp,Time Taken (s),Surface Temp (°C),Core Temp (°C),Temperature Difference (°C)",
+        "Timestamp,Time Taken,Surface Temp (°C),Core Temp (°C),Temperature Difference (°C)",
         ...resultRows.map((row) => [
           row.timestamp,
           row.time_taken_s,
